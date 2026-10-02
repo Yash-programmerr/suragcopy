@@ -1,0 +1,157 @@
+services:
+  frontend:
+    build: ./frontend
+    environment:
+      SURAG_API_UPSTREAM: http://api:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+  db:
+    build: ./infra/postgres
+    environment:
+      POSTGRES_USER: surag
+      POSTGRES_PASSWORD: surag
+      POSTGRES_DB: surag_dev
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U surag -d surag_dev"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://surag:surag@db:5432/surag_dev
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_ROOT: /data
+      CORS_ALLOW_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      GEE_PROJECT: ${GEE_PROJECT:-}
+      GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:-SURAG-CityDataset/1.0 (local research)}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./storage:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  migrate:
+    image: surag-api:latest
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["setup"]
+  worker:
+    image: surag-api:latest
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=info", "--concurrency=1", "--queues=cpu"]
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_ROOT: /data
+      AUTO_EMBED_SCENES: "1"
+    volumes:
+      - ./storage:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  ml-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ml
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_ROOT: /data
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./storage:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["ml"]
+  scheduler:
+    image: surag-api:latest
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "--loglevel=info"]
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  acquisition:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.acquisition
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_ROOT: /data
+      GEE_ENABLED: "true"
+      GEE_PROJECT: ${GEE_PROJECT:-}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-adc.json
+    volumes:
+      - ./storage:/data
+      - type: bind
+        source: ${GOOGLE_ADC_PATH:-./credentials-not-configured.json}
+        target: /run/secrets/google-adc.json
+        read_only: true
+        bind:
+          create_host_path: false
+    profiles: ["acquisition"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  training-worker:
+    image: surag-ml-worker:latest
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=info", "--concurrency=1", "--queues=training"]
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_ROOT: /data
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./storage:/data
+    profiles: ["training"]
+  gpu-training-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.training
+    gpus: all
+    environment:
+      DATABASE_SYNC_URL: postgresql+psycopg://surag:surag@db:5432/surag_dev
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_ROOT: /data
+    volumes:
+      - ./storage:/data
+    profiles: ["gpu-training"]
+volumes:
+  pg_data:

@@ -1,0 +1,12 @@
+{
+  "source": "\u00a9 OpenStreetMap contributors",
+  "license": "Open Database License 1.0",
+  "source_url": "https://www.openstreetmap.org/copyright",
+  "query_endpoint": "https://overpass-api.de/api/interpreter",
+  "bboxes_south_west_north_east": [
+    "18.8,72.55,19.35,73.25",
+    "18.44,73.77,18.64,73.97",
+    "16.62,74.12,16.82,74.32"
+  ],
+  "prepared_at": "2026-09-29T00:58:15.911006+00:00"
+}

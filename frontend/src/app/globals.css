@@ -1,0 +1,93 @@
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body text-ink antialiased;
+    font-feature-settings: "ss01", "cv11", "kern";
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    @apply bg-accent/30 text-ink;
+  }
+
+  /* Quiet, thin scrollbars that match the surface language. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--c-line-strong)) transparent;
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-line-strong));
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+}
+
+@layer utilities {
+  /* Visible, consistent keyboard focus on every interactive element. */
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+  }
+  .focus-ring-inset {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent;
+  }
+
+  /* Numeric & coordinate typography. */
+  .num { font-variant-numeric: tabular-nums lining-nums; }
+  .coord {
+    @apply font-mono text-meta text-ink2;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+
+  /* Translucent surface for panels that float over a map. Used ONLY for
+     map overlays, where the content beneath is busy and legibility of the
+     panel edge matters. Never for page-level cards. */
+  .surface-float {
+    @apply border border-line-strong/70 bg-surface/85 shadow-float;
+    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  }
+
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+
+/* Reduced motion: keep state changes, drop travel. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Leaflet is isolated below the workspace panels; controls remain reachable. */
+.map-surface .leaflet-container { background: #dbe2e4; font-family: inherit; }
+/* Tailwind's global img max-width: 100% collapses Leaflet tiles inside its zero-width pane. */
+.map-surface .leaflet-tile { max-width: none; }
+.map-surface .leaflet-control-attribution { background: #0a1115e8; color: #b3c5cb; font-size: 10px; }
+.map-surface .leaflet-control-attribution a { color: #68d0ee; }
+.map-surface .leaflet-bottom.leaflet-right { right: 50%; transform: translateX(50%); width: max-content; max-width: 100%; }
+.map-surface .leaflet-tooltip { background: #14232e; color: #edf4f5; border-color: #425863; }
+.map-surface .map-crosshair, .map-surface .map-crosshair .leaflet-interactive { cursor: crosshair; }
+.map-surface .leaflet-control-attribution { margin-bottom: 0; }

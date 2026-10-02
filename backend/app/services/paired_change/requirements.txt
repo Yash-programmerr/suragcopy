@@ -1,0 +1,9 @@
+# Separate Windows ML environment; leave native V1 API environment unchanged.
+torch==2.13.0
+numpy==2.5.3
+rasterio==1.4.3
+shapely==2.1.1
+pyproj==3.7.1
+scipy==1.17.1
+pillow==11.3.0
+pytest==8.3.3

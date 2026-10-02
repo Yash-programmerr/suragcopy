@@ -1,0 +1,30 @@
+# Build every image and stage storage/models while online, then run this as a
+# separate project. Docker's internal network has no external route.
+services:
+  frontend:
+    image: surag-frontend:latest
+    ports: !override []
+    networks: [isolated]
+  api:
+    image: surag-api:latest
+    ports: !override []
+    networks: [isolated]
+  db:
+    image: surag-db:latest
+    ports: !override []
+    networks: [isolated]
+  redis:
+    ports: !override []
+    networks: [isolated]
+  worker:
+    networks: [isolated]
+  ml-worker:
+    image: surag-ml-worker:latest
+    networks: [isolated]
+  scheduler:
+    networks: [isolated]
+  migrate:
+    networks: [isolated]
+networks:
+  isolated:
+    internal: true
